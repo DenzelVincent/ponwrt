@@ -19,6 +19,15 @@ diff --git a/drivers/net/ethernet/airoha/airoha_eth.c b/drivers/net/ethernet/air
  #include <linux/tcp.h>
  #include <linux/u64_stats_sync.h>
  #include <net/dst_metadata.h>
+@@ -22,6 +23,8 @@
+ #include "airoha_regs.h"
+ #include "airoha_eth.h"
+ 
++static void airoha_napi_map_init(struct airoha_eth *eth);
++
+ static const struct net_device_ops airoha_netdev_ops;
+ 
+ u32 airoha_rr(void __iomem *base, u32 offset)
 @@ -1166,6 +1167,17 @@
  	return done;
  }
