@@ -75,12 +75,10 @@ define Build/InstallDev
 	$(CP) \
 		$(PKG_INSTALL_DIR)/usr/include/*.h \
 		$(1)/usr/include/
-	# libffi 3.8 的 out-of-tree 构建不保证头文件仍在旧 tripl 目录。
-	f=$$(ls $(PKG_BUILD_DIR)/fficonfig.h 2>/dev/null || \
-		ls $(PKG_BUILD_DIR)/$(GNU_TARGET_NAME)*/fficonfig.h 2>/dev/null || \
-		find $(PKG_BUILD_DIR) -name fficonfig.h -print -quit); \
-	if [ -n "$$f" ]; then \
-		$(CP) "$$f" $(1)/usr/include/; \
+	# configure 在规范化 triple 的 builddir（aarch64-openwrt-linux-gnu）里生成它。
+	f=$$$$(find $(PKG_BUILD_DIR) -name fficonfig.h -print -quit); \
+	if [ -n "$$$$f" ]; then \
+		$(CP) "$$$$f" $(1)/usr/include/; \
 	else \
 		echo 'fficonfig.h not found' >&2; exit 1; \
 	fi
