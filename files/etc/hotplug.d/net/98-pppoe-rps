@@ -10,9 +10,9 @@ case "$dev" in
 	*) exit 0 ;;
 esac
 
-rps="$(uci -q get airoha_tune.tuning.rps_enabled 2>/dev/null || true)"
-rfs="$(uci -q get airoha_tune.tuning.rfs_enabled 2>/dev/null || true)"
-ppe="$(uci -q get airoha_tune.tuning.ppe_bind_rate_enabled 2>/dev/null || true)"
+rps="$(uci -q get airoha-tune.tuning.rps_enabled 2>/dev/null || true)"
+rfs="$(uci -q get airoha-tune.tuning.rfs_enabled 2>/dev/null || true)"
+ppe="$(uci -q get airoha-tune.tuning.ppe_bind_rate_enabled 2>/dev/null || true)"
 [ "$rps" = 1 ] || rps=0
 [ "$rfs" = 1 ] || rfs=0
 [ "$ppe" = 1 ] || ppe=0
