@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: PonWrt <noreply@localhost>
+Date: Tue, 2 Dec 2026 12:00:00 +0800
+Subject: [PATCH] net: airoha: export PON RX ring and GDM2 drop diagnostics
+
+Expose read-only counters needed to locate the MBI RX overrun wedge:
+QDMA RX ring CPU/DMA indices for the PON delivery chain (q0, q21..q23),
+page_pool refill failures, GDM2 RX MIB drops and the CHN_RLS configuration.
+airoha-xpon samples them together with the existing 250 ms MBI trace.
+
+Source: local instrumentation for pbs05/ponwrt issue #49.
+Signed-off-by: PonWrt <noreply@localhost>
+---
+ drivers/net/ethernet/airoha/airoha_eth.c | 45 +++++++++++++++++++++++--
+ drivers/net/ethernet/airoha/airoha_eth.h |  1 +
+ include/linux/airoha-eth.h               | 22 ++++++++++++
+ 3 files changed, 67 insertions(+), 1 deletion(-)
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -560,6 +560,8 @@
+ 		page = page_pool_dev_alloc_frag(q->page_pool, &offset,
+ 						q->buf_size);
+-		if (!page)
++		if (!page) {
++			atomic64_inc(&q->rx_alloc_fail);
+ 			break;
++		}
+ 
+ 		q->head = (q->head + 1) % q->ndesc;
+@@ -3120,5 +3120,47 @@
+ 	stats->last_tx_msg0 = READ_ONCE(dev->pon_stats.last_tx_msg0);
+ 	stats->last_tx_msg1 = READ_ONCE(dev->pon_stats.last_tx_msg1);
+ 	stats->last_rx_msg0 = READ_ONCE(dev->pon_stats.last_rx_msg0);
+ 	stats->last_rx_msg1 = READ_ONCE(dev->pon_stats.last_rx_msg1);
++
++	stats->gdm_rx_ok_pkt_l =
++		airoha_fe_rr(dev->eth, REG_FE_GDM_RX_OK_PKT_CNT_L(AIROHA_GDM2_IDX));
++	stats->gdm_rx_ok_pkt_h =
++		airoha_fe_rr(dev->eth, REG_FE_GDM_RX_OK_PKT_CNT_H(AIROHA_GDM2_IDX));
++	stats->gdm_rx_fc_drop =
++		airoha_fe_rr(dev->eth, REG_FE_GDM_RX_FC_DROP_CNT(AIROHA_GDM2_IDX));
++	stats->gdm_rx_rc_drop =
++		airoha_fe_rr(dev->eth, REG_FE_GDM_RX_RC_DROP_CNT(AIROHA_GDM2_IDX));
++	stats->gdm_rx_overflow_drop =
++		airoha_fe_rr(dev->eth,
++			     REG_FE_GDM_RX_OVERFLOW_DROP_CNT(AIROHA_GDM2_IDX));
++	stats->gdm_rx_error_drop =
++		airoha_fe_rr(dev->eth,
++			     REG_FE_GDM_RX_ERROR_DROP_CNT(AIROHA_GDM2_IDX));
++	/* CHN_RLS: MBI RX/TX age select in bits 26:25 and 18:17. */
++	stats->gdm_chn_rls = airoha_fe_rr(dev->eth, GDM2_BASE + 0x20);
++
++	if (READ_ONCE(dev->qdma)) {
++		struct airoha_qdma *qdma = READ_ONCE(dev->qdma);
++		static const u8 qids[] = { 0, 21, 22, 23 };
++
++		stats->ring_count = ARRAY_SIZE(qids);
++		for (i = 0; i < ARRAY_SIZE(qids); i++) {
++			unsigned int qid = qids[i];
++			struct airoha_queue *q = &qdma->q_rx[qid];
++			struct airoha_pon_ring_diag *ring = &stats->rings[i];
++			u32 cpu, dma, ndesc = q->ndesc;
++
++			cpu = airoha_qdma_rr(qdma, REG_RX_CPU_IDX(qid)) &
++			      RX_RING_CPU_IDX_MASK;
++			dma = airoha_qdma_rr(qdma, REG_RX_DMA_IDX(qid)) &
++			      RX_RING_DMA_IDX_MASK;
++			ring->qdma = qdma - &dev->eth->qdma[0];
++			ring->qid = qid;
++			ring->ndesc = ndesc;
++			ring->cpu_idx = cpu;
++			ring->dma_idx = dma;
++			ring->free = (cpu - dma) & (ndesc - 1);
++			ring->alloc_fail = atomic64_read(&q->rx_alloc_fail);
++		}
++	}
+ }
+--- a/drivers/net/ethernet/airoha/airoha_eth.h
++++ b/drivers/net/ethernet/airoha/airoha_eth.h
+@@ -196,7 +196,8 @@
+ 	int free_thr;
+ 	int buf_size;
+ 	bool txq_stopped;
+ 	bool flushing;
++	atomic64_t rx_alloc_fail;
+ 
+ 	struct napi_struct napi;
+ 	struct page_pool *page_pool;
+--- a/include/linux/airoha-eth.h
++++ b/include/linux/airoha-eth.h
+@@ -30,5 +30,18 @@
+ 
+ #define AIROHA_PON_VID_ANY	0xffff
+ #define AIROHA_PON_MAX_QDMA_CHANNELS	32
+ 
++/* Rings sampled by the PON RX drain diagnostics: CPU and 21..23. */
++#define AIROHA_PON_DIAG_RING_MAX	4
++
++struct airoha_pon_ring_diag {
++	u8 qdma;
++	u8 qid;
++	u16 ndesc;
++	u16 cpu_idx;
++	u16 dma_idx;
++	u16 free;
++	u64 alloc_fail;
++};
++
+ /*
+@@ -56,6 +69,15 @@
+ 	u64 rx_channel_packets[AIROHA_PON_MAX_QDMA_CHANNELS];
+ 	u32 last_tx_msg0;
+ 	u32 last_tx_msg1;
+ 	u32 last_rx_msg0;
+ 	u32 last_rx_msg1;
++	u32 gdm_rx_ok_pkt_l;
++	u32 gdm_rx_ok_pkt_h;
++	u32 gdm_rx_fc_drop;
++	u32 gdm_rx_rc_drop;
++	u32 gdm_rx_overflow_drop;
++	u32 gdm_rx_error_drop;
++	u32 gdm_chn_rls;
++	u32 ring_count;
++	struct airoha_pon_ring_diag rings[AIROHA_PON_DIAG_RING_MAX];
+ };
