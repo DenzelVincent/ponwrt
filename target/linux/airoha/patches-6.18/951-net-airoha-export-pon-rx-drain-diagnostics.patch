@@ -11,13 +11,14 @@ airoha-xpon samples them together with the existing 250 ms MBI trace.
 Source: local instrumentation for pbs05/ponwrt issue #49.
 Signed-off-by: PonWrt <noreply@localhost>
 ---
- drivers/net/ethernet/airoha/airoha_eth.c | 45 +++++++++++++++++++++++--
+ drivers/net/ethernet/airoha/airoha_eth.c | 47 ++++++++++++++++++++++++++--
  drivers/net/ethernet/airoha/airoha_eth.h |  1 +
- include/linux/airoha-eth.h               | 22 ++++++++++++
- 3 files changed, 67 insertions(+), 1 deletion(-)
+ include/linux/airoha-eth.h               | 22 +++++++++++++++
+ 3 files changed, 69 insertions(+), 1 deletion(-)
 --- a/drivers/net/ethernet/airoha/airoha_eth.c
 +++ b/drivers/net/ethernet/airoha/airoha_eth.c
-@@ -560,6 +560,8 @@
+@@ -698,8 +698,10 @@
+ 
  		page = page_pool_dev_alloc_frag(q->page_pool, &offset,
  						q->buf_size);
 -		if (!page)
@@ -27,8 +28,8 @@ Signed-off-by: PonWrt <noreply@localhost>
 +		}
  
  		q->head = (q->head + 1) % q->ndesc;
-@@ -3120,5 +3120,47 @@
- 	stats->last_tx_msg0 = READ_ONCE(dev->pon_stats.last_tx_msg0);
+ 		q->queued++;
+@@ -3316,6 +3318,49 @@
  	stats->last_tx_msg1 = READ_ONCE(dev->pon_stats.last_tx_msg1);
  	stats->last_rx_msg0 = READ_ONCE(dev->pon_stats.last_rx_msg0);
  	stats->last_rx_msg1 = READ_ONCE(dev->pon_stats.last_rx_msg1);
@@ -48,7 +49,8 @@ Signed-off-by: PonWrt <noreply@localhost>
 +		airoha_fe_rr(dev->eth,
 +			     REG_FE_GDM_RX_ERROR_DROP_CNT(AIROHA_GDM2_IDX));
 +	/* CHN_RLS: MBI RX/TX age select in bits 26:25 and 18:17. */
-+	stats->gdm_chn_rls = airoha_fe_rr(dev->eth, REG_GDM2_CHN_RLS);
++	stats->gdm_chn_rls =
++		airoha_fe_rr(dev->eth, REG_GDM_CHN_RLS(AIROHA_GDM2_IDX));
 +
 +	if (READ_ONCE(dev->qdma)) {
 +		struct airoha_qdma *qdma = READ_ONCE(dev->qdma);
@@ -75,10 +77,11 @@ Signed-off-by: PonWrt <noreply@localhost>
 +		}
 +	}
  }
+ 
+ static void airoha_ethtool_get_drvinfo(struct net_device *netdev,
 --- a/drivers/net/ethernet/airoha/airoha_eth.h
 +++ b/drivers/net/ethernet/airoha/airoha_eth.h
-@@ -196,7 +196,8 @@
- 	int free_thr;
+@@ -223,6 +223,7 @@
  	int buf_size;
  	bool txq_stopped;
  	bool flushing;
@@ -88,8 +91,7 @@ Signed-off-by: PonWrt <noreply@localhost>
  	struct page_pool *page_pool;
 --- a/include/linux/airoha-eth.h
 +++ b/include/linux/airoha-eth.h
-@@ -30,5 +30,18 @@
- 
+@@ -31,6 +31,19 @@
  #define AIROHA_PON_VID_ANY	0xffff
  #define AIROHA_PON_MAX_QDMA_CHANNELS	32
  
@@ -107,9 +109,9 @@ Signed-off-by: PonWrt <noreply@localhost>
 +};
 +
  /*
-@@ -56,6 +69,15 @@
- 	u64 rx_channel_packets[AIROHA_PON_MAX_QDMA_CHANNELS];
- 	u32 last_tx_msg0;
+  * QDMA is the shared data plane for all PON protocols. Counters accumulate
+  * over the pon netdev lifetime and span one registration and service cycle.
+@@ -58,6 +71,15 @@
  	u32 last_tx_msg1;
  	u32 last_rx_msg0;
  	u32 last_rx_msg1;
@@ -123,3 +125,5 @@ Signed-off-by: PonWrt <noreply@localhost>
 +	u32 ring_count;
 +	struct airoha_pon_ring_diag rings[AIROHA_PON_DIAG_RING_MAX];
  };
+ 
+ /* XG-PON upstream classifier keyed by vlan_id and pbit_mask. */
