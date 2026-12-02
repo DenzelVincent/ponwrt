@@ -57,13 +57,14 @@ cd ponwrt
 ./scripts/feeds install -a
 
 #  第三方插件：airoha-npu 已作为 feed（见 feeds.conf.default 的 airoha_npu 行），由上面两步自动安装，无需手动克隆
-#  lucky / mosdns 不在本仓库 feeds.conf.default 内，由云编译仓库的脚本追加；本地编译需要时按同样格式自行补
+#  lucky / mosdns 不在本仓库 feeds.conf.default 内，由云编译仓库的脚本追加；源清单里这两行同样由该脚本构建期补进 customfeeds.list
 
 #  选择配置（A / B 二选一；两者都已默认选中 kmod-airoha-xpon / kmod-airoha-pon-frontend /
 #  luci-app-pon / airoha-ponctl·pond·pon-debug，不用再进 menuconfig）
-#  A. 复现云编译产物（XGS-PON）：只编 nokia_xg-040g-md-ubi 一个 profile，PON 组件与第三方界面按 CI 全量选中
-cp an7581.config .config
-#  B. （可选）编译上游支持的全部 AN7581 设备：an7581.config 选了 12 个 profile，耗时远长于单设备
+#  A. 能力基线（XGS-PON）：只编 nokia_xg-040g-md-ubi 一个 profile（HG5382A profile 暂停）
+#     复现云编译产物需再叠加编译仓库的个性化增量（后者覆盖前者）：
+./scripts/kconfig.pl + an7581.config /path/to/ImmortalWrt-firmware-build/an7581.config > .config
+#  B. （可选）编译上游支持的全部 AN7581 设备：configs/an7581.config 选了 12 个 profile，耗时远长于单设备
 #     目标是 AN7583 就把下面的 an7581 换成 an7583
 # cp configs/an7581.config .config
 # ./scripts/kconfig.pl + configs/an7581.config configs/release.config > .config
