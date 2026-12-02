@@ -61,7 +61,7 @@ cd ponwrt
 
 #  选择配置（A / B 二选一；两者都已默认选中 kmod-airoha-xpon / kmod-airoha-pon-frontend /
 #  luci-app-pon / airoha-ponctl·pond·pon-debug，不用再进 menuconfig）
-#  A. 能力基线（XGS-PON）：只编 nokia_xg-040g-md-ubi 一个 profile（HG5382A profile 暂停）
+#  A. 能力基线（XGS-PON）：基线只开 nokia_xg-040g-md-ubi 一个 profile；云编译增量再补开 HG5382A 等第二设备
 #     复现云编译产物需再叠加编译仓库的个性化增量（后者覆盖前者）：
 ./scripts/kconfig.pl + an7581.config /path/to/ImmortalWrt-firmware-build/an7581.config > .config
 #  B. （可选）编译上游支持的全部 AN7581 设备：configs/an7581.config 选了 12 个 profile，耗时远长于单设备
