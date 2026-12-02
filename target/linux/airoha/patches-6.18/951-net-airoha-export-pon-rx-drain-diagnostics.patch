@@ -48,7 +48,7 @@ Signed-off-by: PonWrt <noreply@localhost>
 +		airoha_fe_rr(dev->eth,
 +			     REG_FE_GDM_RX_ERROR_DROP_CNT(AIROHA_GDM2_IDX));
 +	/* CHN_RLS: MBI RX/TX age select in bits 26:25 and 18:17. */
-+	stats->gdm_chn_rls = airoha_fe_rr(dev->eth, GDM2_BASE + 0x20);
++	stats->gdm_chn_rls = airoha_fe_rr(dev->eth, REG_GDM2_CHN_RLS);
 +
 +	if (READ_ONCE(dev->qdma)) {
 +		struct airoha_qdma *qdma = READ_ONCE(dev->qdma);
