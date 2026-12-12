@@ -6,8 +6,8 @@ src-git video https://github.com/openwrt/video.git
 # pon 两个 feed 用 DenzelVincent fork（上游 pbs05 仍作为仓库内 upstream 远程）
 src-git pon_drivers https://github.com/DenzelVincent/openwrt-pon-drivers.git
 src-git pon_userspace https://github.com/DenzelVincent/openwrt-pon-userspace.git
-# airoha-npu 自维护仓库，裸拉最新不锁 sha；仓库为 feed 形态（包体在子目录），根 Makefile 的旧提交已不可用
-src-git airoha_npu https://github.com/DenzelVincent/luci-app-airoha-npu.git
+# airoha-npu 自维护 fork，feed 形态在 feed 分支（包体在 luci-app-airoha-npu/ 子目录），裸拉最新不锁 sha；main 与上游同构，勿当 feed 用
+src-git airoha_npu https://github.com/DenzelVincent/luci-app-airoha-npu.git^feed
 #src-git targets https://github.com/openwrt/targets.git
 #src-git oldpackages http://git.openwrt.org/packages.git
 #src-link custom /usr/src/openwrt/custom-feed
