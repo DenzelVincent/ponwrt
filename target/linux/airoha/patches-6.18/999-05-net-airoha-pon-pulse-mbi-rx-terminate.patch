@@ -1,0 +1,74 @@
+From: PonWrt <ponwrt@local>
+Subject: [PATCH] net: airoha: expose GDM2 MBI RX terminate pulse for PON recovery
+
+The vendor xpon_10g.ko gpon_err_reset(0) pulses GDM2_CHN_RLS bit 24
+(mbi_rx_terminate) while the PON MAC is held in reset so a wedged MBI RX
+path is forcibly terminated. Mainline airoha_eth initializes the aging
+fields in the same register but has no way for airoha-xpon to trigger
+the terminate pulse.
+
+Expose a helper that pulses bit 24 and polls the mbi_rx_busy bit (27)
+until the wedged transaction clears.
+
+---
+--- a/drivers/net/ethernet/airoha/airoha_eth.c
++++ b/drivers/net/ethernet/airoha/airoha_eth.c
+@@ -4458,6 +4458,36 @@ int airoha_eth_pon_get_datapath_stats(
+ }
+ EXPORT_SYMBOL_GPL(airoha_eth_pon_get_datapath_stats);
+ 
++int airoha_eth_pon_unlock_mbi_rx(struct net_device *netdev)
++{
++	struct airoha_gdm_dev *dev;
++	struct airoha_eth *eth;
++	int i;
++
++	if (!netdev || netdev->netdev_ops != &airoha_netdev_ops)
++		return -EINVAL;
++	dev = netdev_priv(netdev);
++	if (!test_bit(AIROHA_DEV_F_PON, &dev->flags))
++		return -EOPNOTSUPP;
++	eth = dev->eth;
++
++	/* Match the vendor gpon_err_reset(0) terminate pulse on GDM2. */
++	for (i = 0; i < 10; i++) {
++		airoha_fe_set(eth, REG_GDM_CHN_RLS(AIROHA_GDM2_IDX),
++			      MBI_RX_TERMINATE_MASK);
++		udelay(10);
++		airoha_fe_clear(eth, REG_GDM_CHN_RLS(AIROHA_GDM2_IDX),
++				MBI_RX_TERMINATE_MASK);
++		if (!(airoha_fe_rr(eth, REG_GDM_CHN_RLS(AIROHA_GDM2_IDX)) &
++		      MBI_RX_BUSY_MASK))
++			return 0;
++		usleep_range(100, 200);
++	}
++
++	return -ETIMEDOUT;
++}
++EXPORT_SYMBOL_GPL(airoha_eth_pon_unlock_mbi_rx);
++
+ int airoha_eth_pon_register_controller(
+ 	struct net_device *netdev, const struct airoha_pon_link_ops *ops,
+ 	void *priv)
+--- a/drivers/net/ethernet/airoha/airoha_regs.h
++++ b/drivers/net/ethernet/airoha/airoha_regs.h
+@@ -172,6 +172,8 @@
+ #define REG_GDM_CHN_RLS(_n)		(GDM_BASE(_n) + 0x20)
+ #define MBI_RX_AGE_SEL_MASK		GENMASK(26, 25)
+ #define MBI_TX_AGE_SEL_MASK		GENMASK(18, 17)
++#define MBI_RX_TERMINATE_MASK		BIT(24)
++#define MBI_RX_BUSY_MASK		BIT(27)
+ 
+ #define REG_GDM_TXCHN_EN(_n)		(GDM_BASE(_n) + 0x24)
+ #define REG_GDM_RXCHN_EN(_n)		(GDM_BASE(_n) + 0x28)
+--- a/include/linux/airoha-eth.h
++++ b/include/linux/airoha-eth.h
+@@ -92,6 +92,8 @@ int airoha_eth_pon_configure_epon(struct net_device *netdev, u8 channel,
+ 				  bool valid);
+ int airoha_eth_pon_get_datapath_stats(
+ 	struct net_device *netdev, struct airoha_pon_datapath_stats *stats);
++/* Pulse GDM2 mbi_rx_terminate to unlock a wedged PON RX MBI path. */
++int airoha_eth_pon_unlock_mbi_rx(struct net_device *netdev);
+ /* Send control_netdev frames through the pon_netdev QDMA ring. */
+ int airoha_eth_pon_xmit_control(
+ 	struct net_device *pon_netdev, struct net_device *control_netdev,
